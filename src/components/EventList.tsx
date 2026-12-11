@@ -1,0 +1,86 @@
+import { useMemo, useState } from 'react';
+import { formatLabel, formatPrice, formatRange, isEditable, publicationStatusLabel } from '../format';
+import type { EventSummary, PublicationStatus } from '../types';
+
+type Filter = 'ALL' | PublicationStatus;
+
+const FILTERS: { key: Filter; label: string }[] = [
+  { key: 'ALL', label: 'Все' },
+  { key: 'DRAFT', label: 'Черновики' },
+  { key: 'PENDING_REVIEW', label: 'На модерации' },
+  { key: 'PUBLISHED', label: 'Опубликованные' },
+  { key: 'REJECTED', label: 'Отклонённые' },
+];
+
+interface Props {
+  events: EventSummary[];
+  busyId: string | null;
+  onOpen: (event: EventSummary) => void;
+  onSubmit: (event: EventSummary) => void;
+}
+
+export function EventList({ events, busyId, onOpen, onSubmit }: Props) {
+  const [filter, setFilter] = useState<Filter>('ALL');
+
+  const counts = useMemo(() => {
+    const c: Partial<Record<Filter, number>> = { ALL: events.length };
+    for (const e of events) c[e.publicationStatus] = (c[e.publicationStatus] ?? 0) + 1;
+    return c;
+  }, [events]);
+
+  const visible = filter === 'ALL' ? events : events.filter((e) => e.publicationStatus === filter);
+
+  return (
+    <div>
+      <div className="tabs">
+        {FILTERS.map((f) => (
+          <button key={f.key} className={filter === f.key ? 'active' : ''} onClick={() => setFilter(f.key)}>
+            {f.label}
+            {counts[f.key] ? <span className="tab-count">{counts[f.key]}</span> : null}
+          </button>
+        ))}
+      </div>
+
+      {visible.length === 0 ? (
+        <div className="card empty">
+          {events.length === 0
+            ? 'У организации пока нет мероприятий. Создайте первое.'
+            : 'В этом разделе мероприятий нет.'}
+        </div>
+      ) : (
+        <ul className="event-list">
+          {visible.map((e) => (
+            <li key={e.id} className="card event-row">
+              <button className="event-main" onClick={() => onOpen(e)}>
+                <div className="event-title">{e.title}</div>
+                <div className="muted small">
+                  {formatRange(e.startAt, e.endAt)} · {formatLabel[e.format]}
+                  {e.city ? ` · ${e.city.name}` : ''}
+                  {' · '}
+                  {formatPrice(e.isFree, e.price, e.currency)}
+                </div>
+              </button>
+              <span className={`badge badge-${e.publicationStatus.toLowerCase()}`}>
+                {publicationStatusLabel[e.publicationStatus]}
+              </span>
+              <div className="row-actions">
+                <button className="btn btn-small" onClick={() => onOpen(e)}>
+                  {isEditable(e.publicationStatus) ? 'Изменить' : 'Открыть'}
+                </button>
+                {isEditable(e.publicationStatus) && (
+                  <button
+                    className="btn btn-small btn-primary"
+                    disabled={busyId === e.id}
+                    onClick={() => onSubmit(e)}
+                  >
+                    {busyId === e.id ? '…' : 'На модерацию'}
+                  </button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
