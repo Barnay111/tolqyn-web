@@ -17,7 +17,7 @@ type View =
   | { kind: 'newOrg' };
 
 function errorText(err: unknown) {
-  return err instanceof ApiError ? err.message : 'Сервер недоступен. Проверьте, что бэкенд запущен.';
+  return err instanceof ApiError ? err.message : 'Сервер недоступен. Проверьте интернет и попробуйте ещё раз.';
 }
 
 export function Cabinet({ user }: { user: AuthResponse }) {
@@ -128,13 +128,13 @@ export function Cabinet({ user }: { user: AuthResponse }) {
   return (
     <div className="layout">
       <aside className="sidebar">
-        <div className="brand">
-          <span className="brand-mark">E</span>
+        <a className="brand" href="/">
+          <img className="brand-mark" src="/logo.png" alt="" />
           <div>
             <div className="brand-name">Tolqyn</div>
             <div className="muted small">Кабинет организатора</div>
           </div>
-        </div>
+        </a>
 
         <div className="sidebar-section">Мои организации</div>
         {orgs === null && !error && <div className="muted small pad">Загрузка…</div>}
@@ -160,6 +160,11 @@ export function Cabinet({ user }: { user: AuthResponse }) {
           <button className="btn btn-small" onClick={() => void api.logout()}>
             Выйти
           </button>
+          <div className="sidebar-links small">
+            <a href="/support">Поддержка</a>
+            <a href="/legal/privacy.html">Конфиденциальность</a>
+            <a href="/legal/delete-account.html">Удалить аккаунт</a>
+          </div>
         </div>
       </aside>
 

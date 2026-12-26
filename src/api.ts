@@ -155,6 +155,15 @@ export const api = {
   createOrganization: (data: { name: string; description: string; contacts: string | null }) =>
     request<Organization>('POST', '/organizations', data),
 
+  /** Published upcoming and ongoing events for the public landing page, soonest first. */
+  upcomingEvents: async (size: number) =>
+    (
+      await request<{ content: EventSummary[] }>(
+        'GET',
+        `/events?activeFrom=${encodeURIComponent(new Date().toISOString())}&size=${size}&sort=startAt,asc`,
+      )
+    ).content,
+
   cities: () => request<City[]>('GET', '/cities'),
   categories: () => request<Category[]>('GET', '/categories'),
   tags: () => request<Tag[]>('GET', '/tags'),

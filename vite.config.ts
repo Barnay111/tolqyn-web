@@ -9,7 +9,7 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': process.env.API_PROXY_TARGET ?? 'http://localhost:8080',
-      '/legal': process.env.API_PROXY_TARGET ?? 'http://localhost:8080',
+      '/legal': process.env.LEGAL_PROXY_TARGET ?? process.env.API_PROXY_TARGET ?? 'http://localhost:8080',
     },
   },
 });

@@ -26,7 +26,7 @@ export function AuthScreen() {
         const fieldMsgs = Object.values(err.fieldErrors);
         setError(fieldMsgs.length ? fieldMsgs.join('. ') : err.message);
       } else {
-        setError('Сервер недоступен. Проверьте, что бэкенд запущен.');
+        setError('Сервер недоступен. Проверьте интернет и попробуйте ещё раз.');
       }
     } finally {
       setBusy(false);
@@ -36,13 +36,13 @@ export function AuthScreen() {
   return (
     <div className="auth-page">
       <form className="card auth-card" onSubmit={onSubmit}>
-        <div className="brand">
-          <span className="brand-mark">E</span>
+        <a className="brand" href="/">
+          <img className="brand-mark" src="/logo.png" alt="" />
           <div>
             <div className="brand-name">Tolqyn</div>
             <div className="muted small">Кабинет организатора</div>
           </div>
-        </div>
+        </a>
 
         <div className="segmented">
           <button type="button" className={mode === 'login' ? 'active' : ''} onClick={() => switchMode('login')}>
@@ -98,6 +98,7 @@ export function AuthScreen() {
           </p>
         )}
       </form>
+      <a className="auth-back muted small" href="/">← На главную</a>
     </div>
   );
 }
