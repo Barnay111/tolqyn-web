@@ -6,8 +6,10 @@ import { EventForm, type ReferenceData } from './EventForm';
 
 type View = { kind: 'list' } | { kind: 'new' } | { kind: 'edit'; event: EventDetails };
 
+const CITY_KEY = 'tolqyn.admin.city';
+
 const FILTERS: { key: PublicationStatus | null; label: string }[] = [
-  { key: null, label: 'Все' },
+  { key: null, label: 'Все статусы' },
   { key: 'PUBLISHED', label: 'Опубликованные' },
   { key: 'DRAFT', label: 'Черновики' },
   { key: 'PENDING_REVIEW', label: 'На модерации' },
@@ -24,6 +26,9 @@ export function AdminCabinet({ user }: { user: AuthResponse }) {
   const [view, setView] = useState<View>({ kind: 'list' });
   const [refs, setRefs] = useState<ReferenceData | null>(null);
   const [filter, setFilter] = useState<PublicationStatus | null>(null);
+  const [cityId, setCityId] = useState<string | null>(() => localStorage.getItem(CITY_KEY));
+  const [categoryId, setCategoryId] = useState<string | null>(null);
+  const [counts, setCounts] = useState<{ total: number; cities: Record<string, number>; categories: Record<string, number> } | null>(null);
   const [query, setQuery] = useState('');
   const [events, setEvents] = useState<EventSummary[] | null>(null);
   const [total, setTotal] = useState(0);
@@ -33,20 +38,33 @@ export function AdminCabinet({ user }: { user: AuthResponse }) {
 
   useEffect(() => {
     Promise.all([api.cities(), api.categories(), api.tags()])
-      .then(([cities, categories, tags]) => setRefs({ cities, categories, tags }))
+      .then(([cities, categories, tags]) => {
+        setRefs({ cities, categories, tags });
+        // first visit, or the saved city is gone: start with the first city
+        setCityId((cur) => (cur && cities.some((c) => c.id === cur) ? cur : (cities[0]?.id ?? null)));
+      })
       .catch((err) => setError(errorText(err)));
   }, []);
 
+  useEffect(() => {
+    if (cityId) localStorage.setItem(CITY_KEY, cityId);
+  }, [cityId]);
+
   const load = useCallback(async () => {
+    if (!cityId) return;
     try {
-      const page = await api.adminEvents(filter, query);
+      const [page, c] = await Promise.all([
+        api.adminEvents({ status: filter, cityId, categoryId }, query),
+        api.adminEventCounts(cityId),
+      ]);
       setEvents(page.content);
       setTotal(page.totalElements);
+      setCounts(c);
     } catch (err) {
       setEvents([]);
       setError(errorText(err));
     }
-  }, [filter, query]);
+  }, [filter, cityId, categoryId, query]);
 
   // reload on filter change at once, on typing after a short pause
   useEffect(() => {
@@ -118,18 +136,47 @@ export function AdminCabinet({ user }: { user: AuthResponse }) {
           </div>
         </a>
 
-        <div className="sidebar-section">События</div>
+        <div className="sidebar-section">1. Город</div>
         <nav className="org-nav">
-          {FILTERS.map((f) => (
+          {refs?.cities.map((c) => (
             <button
-              key={f.label}
-              className={`org-item ${view.kind === 'list' && filter === f.key ? 'active' : ''}`}
+              key={c.id}
+              className={`org-item ${cityId === c.id ? 'active' : ''}`}
               onClick={() => {
-                setFilter(f.key);
+                setCityId(c.id);
+                setCategoryId(null);
                 setView({ kind: 'list' });
               }}
             >
-              <span className="org-name">{f.label}</span>
+              <span className="org-name">{c.name}</span>
+              <span className="side-count">{counts?.cities[c.id] ?? 0}</span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="sidebar-section">2. Категория</div>
+        <nav className="org-nav">
+          <button
+            className={`org-item ${categoryId === null ? 'active' : ''}`}
+            onClick={() => {
+              setCategoryId(null);
+              setView({ kind: 'list' });
+            }}
+          >
+            <span className="org-name">Все категории</span>
+            <span className="side-count">{counts?.total ?? 0}</span>
+          </button>
+          {refs?.categories.map((c) => (
+            <button
+              key={c.id}
+              className={`org-item ${categoryId === c.id ? 'active' : ''}`}
+              onClick={() => {
+                setCategoryId(c.id);
+                setView({ kind: 'list' });
+              }}
+            >
+              <span className="org-name">{c.name}</span>
+              <span className="side-count">{counts?.categories[c.id] ?? 0}</span>
             </button>
           ))}
         </nav>
@@ -164,6 +211,7 @@ export function AdminCabinet({ user }: { user: AuthResponse }) {
               admin
               organization={view.kind === 'edit' ? view.event.organization : null}
               refs={refs}
+              defaults={{ cityId: cityId ?? undefined, categoryIds: categoryId ? [categoryId] : [] }}
               event={view.kind === 'edit' ? view.event : undefined}
               onSaved={onSaved}
               onCancel={() => setView({ kind: 'list' })}
@@ -175,9 +223,13 @@ export function AdminCabinet({ user }: { user: AuthResponse }) {
           <>
             <header className="content-header">
               <div>
-                <h1>{FILTERS.find((f) => f.key === filter)?.label ?? 'События'}</h1>
+                <h1>
+                  {refs?.cities.find((c) => c.id === cityId)?.name ?? 'Город'}
+                  {' · '}
+                  {categoryId ? refs?.categories.find((c) => c.id === categoryId)?.name : 'все категории'}
+                </h1>
                 <div className="muted small">
-                  {events === null ? 'Загрузка…' : `${total} — сначала самые поздние по дате начала`}
+                  {events === null ? 'Загрузка…' : `Событий: ${total} — сначала самые поздние по дате начала`}
                 </div>
               </div>
               <input
@@ -189,9 +241,19 @@ export function AdminCabinet({ user }: { user: AuthResponse }) {
               />
             </header>
 
+            <div className="tabs">
+              {FILTERS.map((f) => (
+                <button key={f.label} className={filter === f.key ? 'active' : ''} onClick={() => setFilter(f.key)}>
+                  {f.label}
+                </button>
+              ))}
+            </div>
+
             {events !== null && events.length === 0 ? (
               <div className="card empty">
-                {query ? 'Ничего не найдено.' : 'Здесь пока нет событий. Нажмите «+ Новое событие».'}
+                {query
+                  ? 'Ничего не найдено.'
+                  : 'В этом городе и категории пока нет событий. Нажмите «+ Новое событие» — город и категория подставятся сами.'}
               </div>
             ) : (
               <ul className="event-list">

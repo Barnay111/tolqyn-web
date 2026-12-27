@@ -198,12 +198,20 @@ export const api = {
     request<EventDetails>('PATCH', `/organizer/events/${id}`, payload),
   submitEvent: (id: string) => request<EventDetails>('POST', `/organizer/events/${id}/submit`),
   // ---- admin: every event, publish at once, take down, delete
-  adminEvents: (status: PublicationStatus | null, query: string) => {
+  adminEvents: (filter: { status: PublicationStatus | null; cityId: string | null; categoryId: string | null }, query: string) => {
     const params = new URLSearchParams({ size: '100' });
-    if (status) params.set('status', status);
+    if (filter.status) params.set('status', filter.status);
+    if (filter.cityId) params.set('cityId', filter.cityId);
+    if (filter.categoryId) params.set('categoryId', filter.categoryId);
     if (query.trim()) params.set('q', query.trim());
     return request<{ content: EventSummary[]; totalElements: number }>('GET', `/admin/events?${params}`);
   },
+  /** Events per city, and per category within cityId (all statuses). */
+  adminEventCounts: (cityId: string | null) =>
+    request<{ total: number; cities: Record<string, number>; categories: Record<string, number> }>(
+      'GET',
+      `/admin/events/counts${cityId ? `?cityId=${encodeURIComponent(cityId)}` : ''}`,
+    ),
   publishEvent: (id: string) => request<EventDetails>('POST', `/admin/events/${id}/publish`),
   unpublishEvent: (id: string) => request<EventDetails>('POST', `/admin/events/${id}/unpublish`),
   deleteEvent: (id: string) => request<null>('DELETE', `/admin/events/${id}`),

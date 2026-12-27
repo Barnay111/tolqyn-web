@@ -53,6 +53,8 @@ button:disabled { cursor: default; opacity: 0.6; }
 .btn-danger { color: #fca5a5; }
 .btn-danger:hover:not(:disabled) { border-color: var(--red); }
 .search-input { max-width: 320px; }
+.side-count { font-size: 12px; color: var(--muted); background: var(--chip); border-radius: 999px; padding: 1px 8px; flex: none; }
+.org-item.active .side-count { color: var(--text); background: var(--primary-dark); }
 .btn-small { padding: 5px 12px; font-size: 13px; }
 .btn-block { width: 100%; }
 .link { background: none; border: 0; color: inherit; text-decoration: underline; margin-left: 12px; padding: 0; }
@@ -104,7 +106,7 @@ legend { padding-right: 10px; color: var(--primary-light); font-weight: 700; fon
 /* ---------- layout ---------- */
 .layout { display: grid; grid-template-columns: 270px 1fr; min-height: 100vh; }
 .sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: 20px 14px; display: flex; flex-direction: column;
-  position: sticky; top: 0; height: 100vh; }
+  position: sticky; top: 0; height: 100vh; overflow-y: auto; }
 .sidebar-section { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 700; margin: 6px 10px 8px; }
 .org-nav { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; overflow-y: auto; }
 .org-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left;

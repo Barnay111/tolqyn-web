@@ -24,6 +24,8 @@ interface Props {
   /** Admin: publishes directly instead of sending to moderation. */
   admin?: boolean;
   refs: ReferenceData;
+  /** Prefilled city and categories for a new event. */
+  defaults?: { cityId?: string; categoryIds?: string[] };
   /** Existing event when editing; undefined when creating. */
   event?: EventDetails;
   /** submitted: sent to moderation (organizer) or published (admin). */
@@ -34,14 +36,14 @@ interface Props {
 const AUDIENCES = Object.keys(audienceLabel) as TargetAudience[];
 const FORMATS = Object.keys(formatLabel) as EventFormat[];
 
-export function EventForm({ organization, admin = false, refs, event, onSaved, onCancel }: Props) {
+export function EventForm({ organization, admin = false, refs, defaults, event, onSaved, onCancel }: Props) {
   const published = event?.publicationStatus === 'PUBLISHED';
   const [title, setTitle] = useState(event?.title ?? '');
   const [description, setDescription] = useState(event?.description ?? '');
   const [startAt, setStartAt] = useState(isoToLocalInput(event?.startAt));
   const [endAt, setEndAt] = useState(isoToLocalInput(event?.endAt));
   const [deadline, setDeadline] = useState(isoToLocalInput(event?.registrationDeadline));
-  const [cityId, setCityId] = useState(event?.city?.id ?? refs.cities[0]?.id ?? '');
+  const [cityId, setCityId] = useState(event?.city?.id ?? defaults?.cityId ?? refs.cities[0]?.id ?? '');
   const [location, setLocation] = useState(event?.location ?? '');
   const [format, setFormat] = useState<EventFormat>(event?.format ?? 'OFFLINE');
   const [isFree, setIsFree] = useState(event?.isFree ?? true);
@@ -51,7 +53,7 @@ export function EventForm({ organization, admin = false, refs, event, onSaved, o
   const [sourceUrl, setSourceUrl] = useState(event?.sourceUrl ?? '');
   const [imageUrl, setImageUrl] = useState<string | null>(event?.imageUrl ?? null);
   const [uploading, setUploading] = useState(false);
-  const [categoryIds, setCategoryIds] = useState<string[]>(event?.categories.map((c) => c.id) ?? []);
+  const [categoryIds, setCategoryIds] = useState<string[]>(event?.categories.map((c) => c.id) ?? defaults?.categoryIds ?? []);
   const [tagIds, setTagIds] = useState<string[]>(event?.tags.map((t) => t.id) ?? []);
   const [audiences, setAudiences] = useState<TargetAudience[]>(event?.targetAudiences ?? []);
 
