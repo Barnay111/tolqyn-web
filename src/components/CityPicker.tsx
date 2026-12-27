@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useCT } from '../cabinetTexts';
-import { cityName, useLang } from '../i18n';
+import { cityName, LOCALE, useLang } from '../i18n';
 import { CITY_NAMES } from '../cityNames';
 import type { City } from '../types';
 
@@ -9,13 +9,13 @@ const KK: Record<string, string> = { ә: 'а', ғ: 'г', қ: 'к', ң: 'н', ө:
 const norm = (s: string) => s.toLowerCase().replace(/[әғқңөұүһіёй]/g, (ch) => KK[ch]).replace(/[\s\-‑]/g, '');
 
 interface Props {
-  cities: City[]; // in server order: Kyzylorda, Astana, Almaty, Shymkent, then A–Я
+  cities: City[];
   value: string | null;
   counts: Record<string, number> | undefined;
   onChange: (id: string) => void;
 }
 
-/** City dropdown with a search field. Cities with events go first; Kyzylorda always leads. */
+/** City dropdown with a search field. Cities with events go first, each group in alphabetical order. */
 export function CityPicker({ cities, value, counts, onChange }: Props) {
   const T = useCT();
   const lang = useLang();
@@ -43,16 +43,17 @@ export function CityPicker({ cities, value, counts, onChange }: Props) {
       const extra = CITY_NAMES[c.code];
       return [c.name, extra?.kk, extra?.en].some((n) => n && norm(n).includes(nq));
     };
-    // names starting with the query first, then the rest of the matches; server order inside each
+    // names starting with the query first, then the rest of the matches
     const starts = (c: City) => {
       const extra = CITY_NAMES[c.code];
       return [c.name, extra?.kk, extra?.en].some((n) => n && norm(n).startsWith(nq));
     };
-    const all = cities.filter(match);
+    // strictly alphabetical by the name shown in the current language
+    const all = cities.filter(match).sort((a, b) => cityName(a, lang).localeCompare(cityName(b, lang), LOCALE[lang]));
     const list = nq ? [...all.filter(starts), ...all.filter((c) => !starts(c))] : all;
     const has = (c: City) => (counts?.[c.id] ?? 0) > 0;
     return { withEvents: list.filter(has), rest: list.filter((c) => !has(c)) };
-  }, [cities, counts, q]);
+  }, [cities, counts, q, lang]);
 
   const pick = (id: string) => {
     onChange(id);
