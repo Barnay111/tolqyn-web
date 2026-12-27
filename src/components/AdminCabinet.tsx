@@ -124,6 +124,10 @@ export function AdminCabinet({ user }: { user: AuthResponse }) {
   }
 
   const now = Date.now();
+  // cities that already have events go first in the dropdown
+  const cities = refs?.cities ?? [];
+  const withEvents = cities.filter((c) => (counts?.cities[c.id] ?? 0) > 0);
+  const withoutEvents = cities.filter((c) => !((counts?.cities[c.id] ?? 0) > 0));
 
   return (
     <div className="layout">
@@ -136,50 +140,53 @@ export function AdminCabinet({ user }: { user: AuthResponse }) {
           </div>
         </a>
 
-        <div className="sidebar-section">1. Город</div>
-        <nav className="org-nav">
-          {refs?.cities.map((c) => (
-            <button
-              key={c.id}
-              className={`org-item ${cityId === c.id ? 'active' : ''}`}
-              onClick={() => {
-                setCityId(c.id);
-                setCategoryId(null);
-                setView({ kind: 'list' });
-              }}
-            >
-              <span className="org-name">{c.name}</span>
-              <span className="side-count">{counts?.cities[c.id] ?? 0}</span>
-            </button>
-          ))}
-        </nav>
-
-        <div className="sidebar-section">2. Категория</div>
-        <nav className="org-nav">
-          <button
-            className={`org-item ${categoryId === null ? 'active' : ''}`}
-            onClick={() => {
+        <label className="field side-field">
+          <span>Город</span>
+          <select
+            value={cityId ?? ''}
+            onChange={(e) => {
+              setCityId(e.target.value);
               setCategoryId(null);
               setView({ kind: 'list' });
             }}
           >
-            <span className="org-name">Все категории</span>
-            <span className="side-count">{counts?.total ?? 0}</span>
-          </button>
-          {refs?.categories.map((c) => (
-            <button
-              key={c.id}
-              className={`org-item ${categoryId === c.id ? 'active' : ''}`}
-              onClick={() => {
-                setCategoryId(c.id);
-                setView({ kind: 'list' });
-              }}
-            >
-              <span className="org-name">{c.name}</span>
-              <span className="side-count">{counts?.categories[c.id] ?? 0}</span>
-            </button>
-          ))}
-        </nav>
+            {withEvents.length > 0 && (
+              <optgroup label="Есть события">
+                {withEvents.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} — {counts?.cities[c.id]}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            <optgroup label={withEvents.length > 0 ? 'Остальные города' : 'Города'}>
+              {withoutEvents.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </optgroup>
+          </select>
+        </label>
+
+        <label className="field side-field">
+          <span>Категория</span>
+          <select
+            value={categoryId ?? ''}
+            onChange={(e) => {
+              setCategoryId(e.target.value || null);
+              setView({ kind: 'list' });
+            }}
+          >
+            <option value="">Все категории — {counts?.total ?? 0}</option>
+            {refs?.categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} — {counts?.categories[c.id] ?? 0}
+              </option>
+            ))}
+          </select>
+        </label>
+
         <button className="btn btn-primary btn-block" onClick={() => setView({ kind: 'new' })}>
           + Новое событие
         </button>
