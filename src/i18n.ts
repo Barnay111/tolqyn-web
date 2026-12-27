@@ -58,9 +58,10 @@ export function useLang(): Lang {
 
 export const LOCALE: Record<Lang, string> = { ru: 'ru-RU', kk: 'kk-KZ', en: 'en-GB' };
 
-/** Legal pages exist as privacy.html, privacy-kk.html, privacy-en.html. */
+/** Privacy and terms exist as privacy.html, privacy-kk.html, privacy-en.html; delete-account is Russian only. */
+const TRANSLATED_LEGAL = ['/legal/privacy.html', '/legal/terms.html'];
 export function legalHref(path: string, lang: Lang) {
-  return lang === 'ru' ? path : path.replace(/\.html$/, `-${lang}.html`);
+  return lang === 'ru' || !TRANSLATED_LEGAL.includes(path) ? path : path.replace(/\.html$/, `-${lang}.html`);
 }
 
 const CATEGORY: Record<string, { kk: string; en: string }> = {
