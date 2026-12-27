@@ -5,6 +5,7 @@ import type { AuthResponse, EventDetails, EventSummary, PublicationStatus } from
 import { EventForm, type ReferenceData } from './EventForm';
 import { CABINET_TEXTS, useCT } from '../cabinetTexts';
 import { categoryName, cityName, getLang, useLang } from '../i18n';
+import { CityPicker } from './CityPicker';
 import { LanguageSelect } from './LanguageSelect';
 
 type View = { kind: 'list' } | { kind: 'new' } | { kind: 'edit'; event: EventDetails };
@@ -129,10 +130,7 @@ export function AdminCabinet({ user }: { user: AuthResponse }) {
   }
 
   const now = Date.now();
-  // cities that already have events go first in the dropdown
   const cities = refs?.cities ?? [];
-  const withEvents = cities.filter((c) => (counts?.cities[c.id] ?? 0) > 0);
-  const withoutEvents = cities.filter((c) => !((counts?.cities[c.id] ?? 0) > 0));
 
   return (
     <div className="layout">
@@ -145,34 +143,19 @@ export function AdminCabinet({ user }: { user: AuthResponse }) {
           </div>
         </a>
 
-        <label className="field side-field">
+        <div className="field side-field">
           <span>{T.admin.city}</span>
-          <select
-            value={cityId ?? ''}
-            onChange={(e) => {
-              setCityId(e.target.value);
+          <CityPicker
+            cities={cities}
+            value={cityId}
+            counts={counts?.cities}
+            onChange={(id) => {
+              setCityId(id);
               setCategoryId(null);
               setView({ kind: 'list' });
             }}
-          >
-            {withEvents.length > 0 && (
-              <optgroup label={T.admin.withEvents}>
-                {withEvents.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {cityName(c, lang)} — {counts?.cities[c.id]}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-            <optgroup label={withEvents.length > 0 ? T.admin.otherCities : T.admin.cities}>
-              {withoutEvents.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </optgroup>
-          </select>
-        </label>
+          />
+        </div>
 
         <label className="field side-field">
           <span>{T.admin.category}</span>
