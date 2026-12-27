@@ -2,6 +2,7 @@ import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { getSession, onSessionChange } from './api';
 import { AuthScreen } from './components/AuthScreen';
+import { AdminCabinet } from './components/AdminCabinet';
 import { Cabinet } from './components/Cabinet';
 import { Landing } from './components/Landing';
 import { Support } from './components/Support';
@@ -11,12 +12,14 @@ import './site.css';
 function CabinetApp() {
   const [session, setSession] = useState(getSession);
   useEffect(() => onSessionChange(setSession), []);
+  const isAdmin = session?.roles.includes('ROLE_ADMIN') ?? false;
   useEffect(() => {
-    document.title = 'Кабинет организатора — Tolqyn';
-  }, []);
+    document.title = isAdmin ? 'Админ-панель — Tolqyn' : 'Кабинет организатора — Tolqyn';
+  }, [isAdmin]);
 
   // key by user so switching accounts resets all cabinet state
-  return session ? <Cabinet key={session.userId} user={session} /> : <AuthScreen />;
+  if (!session) return <AuthScreen />;
+  return isAdmin ? <AdminCabinet key={session.userId} user={session} /> : <Cabinet key={session.userId} user={session} />;
 }
 
 function Root() {

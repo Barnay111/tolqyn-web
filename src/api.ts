@@ -6,6 +6,7 @@ import type {
   EventPayload,
   EventSummary,
   Organization,
+  PublicationStatus,
   Tag,
 } from './types';
 
@@ -196,6 +197,16 @@ export const api = {
   updateEvent: (id: string, payload: EventPayload) =>
     request<EventDetails>('PATCH', `/organizer/events/${id}`, payload),
   submitEvent: (id: string) => request<EventDetails>('POST', `/organizer/events/${id}/submit`),
+  // ---- admin: every event, publish at once, take down, delete
+  adminEvents: (status: PublicationStatus | null, query: string) => {
+    const params = new URLSearchParams({ size: '100' });
+    if (status) params.set('status', status);
+    if (query.trim()) params.set('q', query.trim());
+    return request<{ content: EventSummary[]; totalElements: number }>('GET', `/admin/events?${params}`);
+  },
+  publishEvent: (id: string) => request<EventDetails>('POST', `/admin/events/${id}/publish`),
+  unpublishEvent: (id: string) => request<EventDetails>('POST', `/admin/events/${id}/unpublish`),
+  deleteEvent: (id: string) => request<null>('DELETE', `/admin/events/${id}`),
   /** Uploads a poster (JPEG, PNG or WebP up to 5 MB) and returns its URL. */
   uploadImage: (file: File) => uploadFile(file),
 };

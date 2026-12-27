@@ -19,10 +19,14 @@ export interface ReferenceData {
 }
 
 interface Props {
-  organization: Organization;
+  /** Organization the event is created for; null in the admin cabinet (events without an organization). */
+  organization: Organization | null;
+  /** Admin: publishes directly instead of sending to moderation. */
+  admin?: boolean;
   refs: ReferenceData;
   /** Existing event when editing; undefined when creating. */
   event?: EventDetails;
+  /** submitted: sent to moderation (organizer) or published (admin). */
   onSaved: (event: EventDetails, submitted: boolean) => void;
   onCancel: () => void;
 }
@@ -30,7 +34,8 @@ interface Props {
 const AUDIENCES = Object.keys(audienceLabel) as TargetAudience[];
 const FORMATS = Object.keys(formatLabel) as EventFormat[];
 
-export function EventForm({ organization, refs, event, onSaved, onCancel }: Props) {
+export function EventForm({ organization, admin = false, refs, event, onSaved, onCancel }: Props) {
+  const published = event?.publicationStatus === 'PUBLISHED';
   const [title, setTitle] = useState(event?.title ?? '');
   const [description, setDescription] = useState(event?.description ?? '');
   const [startAt, setStartAt] = useState(isoToLocalInput(event?.startAt));
@@ -131,8 +136,12 @@ export function EventForm({ organization, refs, event, onSaved, onCancel }: Prop
     try {
       let saved = event
         ? await api.updateEvent(event.id, payload)
-        : await api.createEvent({ ...payload, organizationId: organization.id });
-      if (submitAfterSave) saved = await api.submitEvent(saved.id);
+        : await api.createEvent(organization ? { ...payload, organizationId: organization.id } : payload);
+      if (submitAfterSave && admin) {
+        if (saved.publicationStatus !== 'PUBLISHED') saved = await api.publishEvent(saved.id);
+      } else if (submitAfterSave) {
+        saved = await api.submitEvent(saved.id);
+      }
       onSaved(saved, submitAfterSave);
     } catch (err) {
       if (err instanceof ApiError) {
@@ -158,7 +167,13 @@ export function EventForm({ organization, refs, event, onSaved, onCancel }: Prop
       <div className="form-header">
         <div>
           <h2>{event ? 'Редактирование мероприятия' : 'Новое мероприятие'}</h2>
-          <p className="muted small">от имени «{organization.name}»</p>
+          {organization ? (
+            <p className="muted small">от имени «{organization.name}»</p>
+          ) : admin ? (
+            <p className="muted small">
+              {published ? 'Опубликовано — изменения сразу появятся в приложении' : 'Без организации'}
+            </p>
+          ) : null}
         </div>
         <button type="button" className="btn btn-ghost" onClick={onCancel}>
           ← К списку
@@ -354,9 +369,11 @@ export function EventForm({ organization, refs, event, onSaved, onCancel }: Prop
         <button type="button" className="btn" onClick={onCancel} disabled={busy}>
           Отмена
         </button>
-        <button className="btn" disabled={busy || uploading}>
-          Сохранить черновик
-        </button>
+        {!(admin && published) && (
+          <button className="btn" disabled={busy || uploading}>
+            Сохранить черновик
+          </button>
+        )}
         <button
           type="button"
           className="btn btn-primary"
@@ -366,7 +383,13 @@ export function EventForm({ organization, refs, event, onSaved, onCancel }: Prop
             if (e.currentTarget.form?.reportValidity()) void save(true);
           }}
         >
-          {busy ? 'Сохранение…' : 'Сохранить и отправить на модерацию'}
+          {busy
+            ? 'Сохранение…'
+            : admin
+              ? published
+                ? 'Сохранить изменения'
+                : 'Сохранить и опубликовать'
+              : 'Сохранить и отправить на модерацию'}
         </button>
       </div>
     </form>
