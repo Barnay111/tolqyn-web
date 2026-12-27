@@ -69,6 +69,8 @@ export interface EventSummary {
   categories: Category[];
   tags: Tag[];
   targetAudiences: TargetAudience[];
+  /** Poster or cover picture; null when there is none. */
+  imageUrl: string | null;
   publishedAt: string | null;
 }
 
@@ -97,6 +99,8 @@ export interface EventPayload {
   hasCertificate: boolean;
   hasPrizes: boolean;
   sourceUrl: string | null;
+  /** Poster URL from api.uploadImage; null removes the poster. */
+  imageUrl: string | null;
   categoryIds: string[];
   tagIds: string[];
   targetAudiences: TargetAudience[];

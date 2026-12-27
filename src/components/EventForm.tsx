@@ -44,6 +44,8 @@ export function EventForm({ organization, refs, event, onSaved, onCancel }: Prop
   const [hasCertificate, setHasCertificate] = useState(event?.hasCertificate ?? false);
   const [hasPrizes, setHasPrizes] = useState(event?.hasPrizes ?? false);
   const [sourceUrl, setSourceUrl] = useState(event?.sourceUrl ?? '');
+  const [imageUrl, setImageUrl] = useState<string | null>(event?.imageUrl ?? null);
+  const [uploading, setUploading] = useState(false);
   const [categoryIds, setCategoryIds] = useState<string[]>(event?.categories.map((c) => c.id) ?? []);
   const [tagIds, setTagIds] = useState<string[]>(event?.tags.map((t) => t.id) ?? []);
   const [audiences, setAudiences] = useState<TargetAudience[]>(event?.targetAudiences ?? []);
@@ -51,6 +53,32 @@ export function EventForm({ organization, refs, event, onSaved, onCancel }: Prop
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  async function onPosterChosen(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    input.value = ''; // allow choosing the same file again
+    if (!file) return;
+    setFieldErrors((prev) => ({ ...prev, imageUrl: '' }));
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setFieldErrors((prev) => ({ ...prev, imageUrl: 'Подойдёт картинка JPEG, PNG или WebP' }));
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setFieldErrors((prev) => ({ ...prev, imageUrl: 'Файл больше 5 МБ' }));
+      return;
+    }
+    setUploading(true);
+    try {
+      setImageUrl(await api.uploadImage(file));
+    } catch (err) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        imageUrl: err instanceof ApiError ? err.message : 'Не удалось загрузить постер',
+      }));
+    } finally {
+      setUploading(false);
+    }
+  }
 
   function toggle<T>(list: T[], value: T, set: (next: T[]) => void) {
     set(list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
@@ -92,6 +120,8 @@ export function EventForm({ organization, refs, event, onSaved, onCancel }: Prop
       hasCertificate,
       hasPrizes,
       sourceUrl: sourceUrl.trim() || null,
+      // '' tells the server to remove the poster; null would leave it unchanged on PATCH
+      imageUrl: imageUrl ?? (event?.imageUrl ? '' : null),
       categoryIds,
       tagIds,
       targetAudiences: audiences,
@@ -153,6 +183,35 @@ export function EventForm({ organization, refs, event, onSaved, onCancel }: Prop
           <textarea value={description} onChange={(e) => setDescription(e.target.value)} required rows={6} />
           {fe('description')}
         </label>
+        <div className="field">
+          <span>Постер или обложка</span>
+          <div className="poster-field">
+            {imageUrl ? (
+              <img className="poster-preview" src={imageUrl} alt="Постер" />
+            ) : (
+              <div className="poster-preview poster-empty">Нет постера</div>
+            )}
+            <div className="poster-actions">
+              <label className={`btn btn-small ${uploading ? 'disabled' : ''}`}>
+                {uploading ? 'Загрузка…' : imageUrl ? 'Заменить' : 'Загрузить'}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  hidden
+                  disabled={uploading}
+                  onChange={(e) => void onPosterChosen(e.currentTarget)}
+                />
+              </label>
+              {imageUrl && (
+                <button type="button" className="btn btn-small btn-ghost" onClick={() => setImageUrl(null)} disabled={uploading}>
+                  Убрать
+                </button>
+              )}
+              <span className="muted small">JPEG, PNG или WebP до 5 МБ. Лучше вертикальный, 2:3 — например 1000×1500.</span>
+            </div>
+          </div>
+          {fe('imageUrl')}
+        </div>
       </fieldset>
 
       <fieldset>
@@ -295,13 +354,13 @@ export function EventForm({ organization, refs, event, onSaved, onCancel }: Prop
         <button type="button" className="btn" onClick={onCancel} disabled={busy}>
           Отмена
         </button>
-        <button className="btn" disabled={busy}>
+        <button className="btn" disabled={busy || uploading}>
           Сохранить черновик
         </button>
         <button
           type="button"
           className="btn btn-primary"
-          disabled={busy}
+          disabled={busy || uploading}
           onClick={(e) => {
             // run native required/min checks before submitting for review
             if (e.currentTarget.form?.reportValidity()) void save(true);

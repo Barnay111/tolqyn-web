@@ -146,14 +146,19 @@ function UpcomingEvents() {
             const start = new Date(e.startAt);
             return (
               <article key={e.id} className="up-card">
-                <div className="up-date">
-                  <b>{dayFmt.format(start)}</b>
-                  <span>{monthFmt.format(start).replace('.', '')}</span>
-                </div>
+                {e.imageUrl ? (
+                  <img className="up-poster" src={e.imageUrl} alt="" loading="lazy" />
+                ) : (
+                  <div className="up-date">
+                    <b>{dayFmt.format(start)}</b>
+                    <span>{monthFmt.format(start).replace('.', '')}</span>
+                  </div>
+                )}
                 <div className="up-body">
                   <div className="up-cat">{e.categories[0]?.name ?? 'Мероприятие'}</div>
                   <h3>{e.title}</h3>
                   <div className="muted small">
+                    {e.imageUrl && `${dayFmt.format(start)} ${monthFmt.format(start).replace('.', '')}, `}
                     {timeFmt.format(start)}
                     {e.city ? ` · ${e.city.name}` : ''}
                     {e.organizationName ? ` · ${e.organizationName}` : ''}

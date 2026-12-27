@@ -100,6 +100,27 @@ function refreshTokens(): Promise<boolean> {
   return refreshInFlight;
 }
 
+/** Sends a picture as multipart field "file" (the browser sets the boundary). */
+async function uploadFile(file: File, retry = true): Promise<string> {
+  const headers: Record<string, string> = { 'Accept-Language': 'ru' };
+  if (session) headers.Authorization = `Bearer ${session.accessToken}`;
+  const form = new FormData();
+  form.append('file', file);
+  const res = await fetch(`${BASE}/organizer/uploads`, { method: 'POST', headers, body: form });
+  if (res.status === 401 && session && retry) {
+    await res.text().catch(() => undefined);
+    if (await refreshTokens()) return uploadFile(file, false);
+    setSession(null);
+    throw new ApiError(401, 'Сессия истекла, войдите снова');
+  }
+  if (res.status === 413) {
+    await res.text().catch(() => undefined);
+    throw new ApiError(413, 'Файл больше 5 МБ');
+  }
+  if (!res.ok) throw await parseError(res);
+  return ((await res.json()).data as { url: string }).url;
+}
+
 async function request<T>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
   const headers: Record<string, string> = { 'Accept-Language': 'ru' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -175,4 +196,6 @@ export const api = {
   updateEvent: (id: string, payload: EventPayload) =>
     request<EventDetails>('PATCH', `/organizer/events/${id}`, payload),
   submitEvent: (id: string) => request<EventDetails>('POST', `/organizer/events/${id}/submit`),
+  /** Uploads a poster (JPEG, PNG or WebP up to 5 MB) and returns its URL. */
+  uploadImage: (file: File) => uploadFile(file),
 };

@@ -28,6 +28,8 @@ export function EventView({ event, onBack }: Props) {
         <div className="alert alert-success">Опубликовано {formatDateTime(event.publishedAt)} и видно в приложении.</div>
       )}
 
+      {event.imageUrl && <img className="poster-view" src={event.imageUrl} alt={`Постер: ${event.title}`} />}
+
       <dl className="details">
         <dt>Когда</dt>
         <dd>{formatRange(event.startAt, event.endAt)}</dd>

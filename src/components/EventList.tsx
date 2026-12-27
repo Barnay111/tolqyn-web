@@ -51,6 +51,11 @@ export function EventList({ events, busyId, onOpen, onSubmit }: Props) {
         <ul className="event-list">
           {visible.map((e) => (
             <li key={e.id} className="card event-row">
+              {e.imageUrl ? (
+                <img className="event-thumb" src={e.imageUrl} alt="" loading="lazy" />
+              ) : (
+                <div className="event-thumb event-thumb-empty" aria-hidden="true" />
+              )}
               <button className="event-main" onClick={() => onOpen(e)}>
                 <div className="event-title">{e.title}</div>
                 <div className="muted small">
