@@ -1,82 +1,16 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../api';
-import { formatPrice } from '../format';
-import { LINKS, PHONE, STORE, SUPPORT_EMAIL, WHATSAPP_HREF } from '../site';
+import { categoryName, cityName, LOCALE, useLang, type Lang } from '../i18n';
+import { LINKS, STORE } from '../site';
+import { SITE_TEXTS } from '../siteTexts';
 import type { EventSummary } from '../types';
 import { SitePage } from './SiteLayout';
 
-const FEATURES = [
-  {
-    icon: '📍',
-    title: 'Всё по вашему городу',
-    text: 'Хакатоны, конференции, гранты, стажировки, концерты и выставки — в одной ленте, без поиска по десяткам каналов.',
-  },
-  {
-    icon: '🗓️',
-    title: 'Календарь',
-    text: 'Смотрите, что проходит сегодня, на выходных или в нужный день, и планируйте заранее.',
-  },
-  {
-    icon: '⭐',
-    title: 'Избранное без регистрации',
-    text: 'Сохраняйте интересное одним касанием. Избранное хранится на телефоне — аккаунт не нужен.',
-  },
-  {
-    icon: '🛡️',
-    title: 'Только проверенное',
-    text: 'Организации проходят проверку, а каждое мероприятие — модерацию перед публикацией.',
-  },
-];
-
-const STEPS = [
-  { title: 'Зарегистрируйтесь', text: 'Создайте аккаунт в кабинете — это бесплатно и занимает минуту.' },
-  { title: 'Добавьте организацию', text: 'Расскажите, кто вы. Модератор проверит заявку и подтвердит организацию.' },
-  { title: 'Публикуйте мероприятия', text: 'Заполните карточку события и отправьте на модерацию. После проверки его увидят все пользователи приложения.' },
-];
-
-export const FAQ: { q: string; a: ReactNode }[] = [
-  {
-    q: 'Нужно ли регистрироваться в приложении?',
-    a: 'Нет. Приложение открывается сразу: выберите город и смотрите афишу. Избранное сохраняется на телефоне.',
-  },
-  {
-    q: 'Сколько это стоит?',
-    a: 'Приложение и публикация мероприятий бесплатны. Мы не продаём билеты — условия участия и оплаты задаёт организатор.',
-  },
-  {
-    q: 'Как добавить своё мероприятие?',
-    a: (
-      <>
-        Зарегистрируйтесь в <a href={LINKS.cabinet}>кабинете организатора</a>, подайте заявку на организацию и после её
-        проверки публикуйте события. Каждое мероприятие проходит модерацию.
-      </>
-    ),
-  },
-  {
-    q: 'Я нашёл ошибку или недопустимый контент',
-    a: (
-      <>
-        Нажмите «Пожаловаться» на карточке мероприятия в приложении или напишите на{' '}
-        <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> или в{' '}
-        <a href={WHATSAPP_HREF} target="_blank" rel="noreferrer">WhatsApp {PHONE}</a>. Жалобы рассматриваем в течение 24 часов.
-      </>
-    ),
-  },
-  {
-    q: 'Какие данные вы собираете?',
-    a: (
-      <>
-        Приложение не собирает персональные данные: в нём нет аккаунтов, рекламы и аналитики. Аккаунты есть только у
-        организаторов. Подробно — в <a href={LINKS.privacy}>Политике конфиденциальности</a>.
-      </>
-    ),
-  },
-];
-
 export function FaqList() {
+  const t = SITE_TEXTS[useLang()];
   return (
     <div className="faq">
-      {FAQ.map((item) => (
+      {t.faq.items.map((item) => (
         <details key={item.q} className="faq-item">
           <summary>{item.q}</summary>
           <div className="faq-a">{item.a}</div>
@@ -98,9 +32,10 @@ const PLAY_ICON = (
 );
 
 function StoreButtons() {
+  const t = SITE_TEXTS[useLang()].stores;
   const stores = [
-    { name: 'App Store', caption: 'Загрузите в', href: STORE.appStore, icon: APPLE_ICON },
-    { name: 'Google Play', caption: 'Доступно в', href: STORE.googlePlay, icon: PLAY_ICON },
+    { name: 'App Store', caption: t.download, href: STORE.appStore, icon: APPLE_ICON },
+    { name: 'Google Play', caption: t.available, href: STORE.googlePlay, icon: PLAY_ICON },
   ];
   return (
     <div className="stores">
@@ -113,7 +48,7 @@ function StoreButtons() {
         ) : (
           <span key={s.name} className="store store-soon" aria-disabled="true">
             <span className="store-icon">{s.icon}</span>
-            <span><small>Скоро в</small>{s.name}</span>
+            <span><small>{t.soon}</small>{s.name}</span>
           </span>
         ),
       )}
@@ -121,11 +56,23 @@ function StoreButtons() {
   );
 }
 
-const dayFmt = new Intl.DateTimeFormat('ru-RU', { day: 'numeric' });
-const monthFmt = new Intl.DateTimeFormat('ru-RU', { month: 'short' });
-const timeFmt = new Intl.DateTimeFormat('ru-RU', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+function formatters(lang: Lang) {
+  const locale = LOCALE[lang];
+  return {
+    day: new Intl.DateTimeFormat(locale, { day: 'numeric' }),
+    month: new Intl.DateTimeFormat(locale, { month: 'short' }),
+    time: new Intl.DateTimeFormat(locale, { weekday: 'short', hour: '2-digit', minute: '2-digit' }),
+    money: new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }),
+  };
+}
 
 function UpcomingEvents() {
+  const lang = useLang();
+  const t = SITE_TEXTS[lang].upcoming;
+  const f = formatters(lang);
+  const dayFmt = f.day, monthFmt = f.month, timeFmt = f.time;
+  const price = (e: EventSummary) =>
+    e.isFree ? t.free : `${f.money.format(e.price)} ${e.currency === 'KZT' ? '₸' : e.currency}`;
   const [events, setEvents] = useState<EventSummary[] | null>(null);
 
   useEffect(() => {
@@ -138,8 +85,8 @@ function UpcomingEvents() {
     <section className="site-section">
       <div className="site-wrap">
         <div className="section-head">
-          <span className="eyebrow">Афиша</span>
-          <h2>Ближайшие мероприятия</h2>
+          <span className="eyebrow">{t.eyebrow}</span>
+          <h2>{t.title}</h2>
         </div>
         <div className="upcoming">
           {events.map((e) => {
@@ -155,36 +102,39 @@ function UpcomingEvents() {
                   </div>
                 )}
                 <div className="up-body">
-                  <div className="up-cat">{e.categories[0]?.name ?? 'Мероприятие'}</div>
+                  <div className="up-cat">{e.categories[0] ? categoryName(e.categories[0], lang) : t.fallbackCategory}</div>
                   <h3>{e.title}</h3>
                   <div className="muted small">
                     {e.imageUrl && `${dayFmt.format(start)} ${monthFmt.format(start).replace('.', '')}, `}
                     {timeFmt.format(start)}
-                    {e.city ? ` · ${e.city.name}` : ''}
+                    {e.city ? ` · ${cityName(e.city, lang)}` : ''}
                     {e.organizationName ? ` · ${e.organizationName}` : ''}
                   </div>
-                  <div className="up-price">{formatPrice(e.isFree, e.price, e.currency)}</div>
+                  <div className="up-price">{price(e)}</div>
                 </div>
               </article>
             );
           })}
         </div>
-        <p className="muted small center">Все мероприятия, календарь и избранное — в приложении Tolqyn.</p>
+        <p className="muted small center">{t.more}</p>
       </div>
     </section>
   );
 }
 
 function PhoneMock() {
+  const t = SITE_TEXTS[useLang()].mock;
   return (
     <div className="phone" aria-hidden="true">
       <div className="phone-screen">
         <div className="pm-top">
-          <span className="pm-city">Кызылорда ▾</span>
+          <span className="pm-city">{t.city} ▾</span>
           <span className="pm-dot" />
         </div>
         <div className="pm-chips">
-          <span className="on">Все</span><span>IT</span><span>Культура</span><span>Гранты</span>
+          {t.chips.map((c, i) => (
+            <span key={c} className={i === 0 ? 'on' : undefined}>{c}</span>
+          ))}
         </div>
         {[0, 1, 2].map((i) => (
           <div key={i} className={`pm-card pm-card-${i}`}>
@@ -200,22 +150,23 @@ function PhoneMock() {
 }
 
 export function Landing() {
+  const t = SITE_TEXTS[useLang()];
   return (
     <SitePage>
       <section className="hero">
         <div className="site-wrap hero-in">
           <div className="hero-text">
-            <span className="eyebrow">Кызылорда · Казахстан</span>
+            <span className="eyebrow">{t.hero.eyebrow}</span>
             <h1>
-              Все события города&nbsp;—<br />
-              <span className="grad">в одном приложении</span>
+              {t.hero.title1}
+              <br />
+              <span className="grad">{t.hero.title2}</span>
             </h1>
-            <p className="lead">
-              Tolqyn собирает хакатоны, конференции, гранты, стажировки и культурные события в удобную ленту и
-              календарь. Без регистрации и рекламы.
-            </p>
+            <p className="lead">{t.hero.lead}</p>
             <StoreButtons />
-            <p className="muted small">Вы организатор? <a href="#organizers">Публикуйте мероприятия бесплатно →</a></p>
+            <p className="muted small">
+              {t.hero.organizerQ} <a href="#organizers">{t.hero.organizerLink}</a>
+            </p>
           </div>
           <PhoneMock />
         </div>
@@ -226,11 +177,11 @@ export function Landing() {
       <section className="site-section" id="features">
         <div className="site-wrap">
           <div className="section-head">
-            <span className="eyebrow">Возможности</span>
-            <h2>Ничего лишнего — только афиша</h2>
+            <span className="eyebrow">{t.features.eyebrow}</span>
+            <h2>{t.features.title}</h2>
           </div>
           <div className="features">
-            {FEATURES.map((f) => (
+            {t.features.items.map((f) => (
               <div key={f.title} className="feature">
                 <div className="feature-icon">{f.icon}</div>
                 <h3>{f.title}</h3>
@@ -245,12 +196,12 @@ export function Landing() {
         <div className="site-wrap">
           <div className="org-panel">
             <div className="section-head left">
-              <span className="eyebrow">Организаторам</span>
-              <h2>Расскажите о своём мероприятии всему городу</h2>
-              <p className="muted">Университеты, IT-сообщества, фонды, культурные центры и бизнес — публикация бесплатна.</p>
+              <span className="eyebrow">{t.organizers.eyebrow}</span>
+              <h2>{t.organizers.title}</h2>
+              <p className="muted">{t.organizers.lead}</p>
             </div>
             <ol className="steps">
-              {STEPS.map((s, i) => (
+              {t.organizers.steps.map((s, i) => (
                 <li key={s.title}>
                   <span className="step-n">{i + 1}</span>
                   <div>
@@ -261,7 +212,7 @@ export function Landing() {
               ))}
             </ol>
             <a className="btn btn-primary btn-lg" href={LINKS.cabinet}>
-              Открыть кабинет организатора
+              {t.organizers.cta}
             </a>
           </div>
         </div>
@@ -270,12 +221,12 @@ export function Landing() {
       <section className="site-section" id="faq">
         <div className="site-wrap narrow">
           <div className="section-head">
-            <span className="eyebrow">Вопросы</span>
-            <h2>Частые вопросы</h2>
+            <span className="eyebrow">{t.faq.eyebrow}</span>
+            <h2>{t.faq.title}</h2>
           </div>
           <FaqList />
           <p className="muted center">
-            Не нашли ответ? <a href={LINKS.support}>Напишите в поддержку</a>
+            {t.faq.notFound} <a href={LINKS.support}>{t.faq.writeSupport}</a>
           </p>
         </div>
       </section>
