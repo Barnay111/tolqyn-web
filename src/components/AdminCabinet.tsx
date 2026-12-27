@@ -3,26 +3,31 @@ import { api, ApiError } from '../api';
 import { formatLabel, formatPrice, formatRange, publicationStatusLabel } from '../format';
 import type { AuthResponse, EventDetails, EventSummary, PublicationStatus } from '../types';
 import { EventForm, type ReferenceData } from './EventForm';
+import { CABINET_TEXTS, useCT } from '../cabinetTexts';
+import { categoryName, cityName, getLang, useLang } from '../i18n';
+import { LanguageSelect } from './LanguageSelect';
 
 type View = { kind: 'list' } | { kind: 'new' } | { kind: 'edit'; event: EventDetails };
 
 const CITY_KEY = 'tolqyn.admin.city';
 
-const FILTERS: { key: PublicationStatus | null; label: string }[] = [
-  { key: null, label: 'Все статусы' },
-  { key: 'PUBLISHED', label: 'Опубликованные' },
-  { key: 'DRAFT', label: 'Черновики' },
-  { key: 'PENDING_REVIEW', label: 'На модерации' },
-  { key: 'ARCHIVED', label: 'Снятые' },
-  { key: 'REJECTED', label: 'Отклонённые' },
-];
 
 function errorText(err: unknown) {
-  return err instanceof ApiError ? err.message : 'Сервер недоступен. Проверьте интернет и попробуйте ещё раз.';
+  return err instanceof ApiError ? err.message : CABINET_TEXTS[getLang()].serverDown;
 }
 
 /** Admin cabinet: every event in one list; create, edit, publish at once, take down, delete. */
 export function AdminCabinet({ user }: { user: AuthResponse }) {
+  const T = useCT();
+  const lang = useLang();
+  const FILTERS: { key: PublicationStatus | null; label: string }[] = [
+    { key: null, label: T.admin.allStatuses },
+    { key: 'PUBLISHED', label: T.admin.published },
+    { key: 'DRAFT', label: T.admin.drafts },
+    { key: 'PENDING_REVIEW', label: T.admin.pending },
+    { key: 'ARCHIVED', label: T.admin.archived },
+    { key: 'REJECTED', label: T.admin.rejected },
+  ];
   const [view, setView] = useState<View>({ kind: 'list' });
   const [refs, setRefs] = useState<ReferenceData | null>(null);
   const [filter, setFilter] = useState<PublicationStatus | null>(null);
@@ -91,7 +96,7 @@ export function AdminCabinet({ user }: { user: AuthResponse }) {
   }
 
   async function act(summary: EventSummary, action: 'publish' | 'unpublish' | 'delete') {
-    if (action === 'delete' && !window.confirm(`Удалить «${summary.title}» навсегда? Вернуть его будет нельзя.`)) return;
+    if (action === 'delete' && !window.confirm(T.admin.confirmDelete(summary.title))) return;
     setBusyId(summary.id);
     setError(null);
     try {
@@ -100,10 +105,10 @@ export function AdminCabinet({ user }: { user: AuthResponse }) {
       if (action === 'delete') await api.deleteEvent(summary.id);
       flash(
         action === 'publish'
-          ? `«${summary.title}» опубликовано`
+          ? T.admin.publishedMsg(summary.title)
           : action === 'unpublish'
-            ? `«${summary.title}» снято с публикации`
-            : `«${summary.title}» удалено`,
+            ? T.admin.unpublishedMsg(summary.title)
+            : T.admin.deletedMsg(summary.title),
       );
       await load();
     } catch (err) {
@@ -116,8 +121,8 @@ export function AdminCabinet({ user }: { user: AuthResponse }) {
   function onSaved(saved: EventDetails, published: boolean) {
     flash(
       published || saved.publicationStatus === 'PUBLISHED'
-        ? `«${saved.title}» опубликовано`
-        : `Черновик «${saved.title}» сохранён`,
+        ? T.admin.publishedMsg(saved.title)
+        : T.admin.draftSaved(saved.title),
     );
     setView({ kind: 'list' });
     void load();
@@ -136,12 +141,12 @@ export function AdminCabinet({ user }: { user: AuthResponse }) {
           <img className="brand-mark" src="/logo.png" alt="" />
           <div>
             <div className="brand-name">Tolqyn</div>
-            <div className="muted small">Админ-панель</div>
+            <div className="muted small">{T.adminPanel}</div>
           </div>
         </a>
 
         <label className="field side-field">
-          <span>Город</span>
+          <span>{T.admin.city}</span>
           <select
             value={cityId ?? ''}
             onChange={(e) => {
@@ -151,15 +156,15 @@ export function AdminCabinet({ user }: { user: AuthResponse }) {
             }}
           >
             {withEvents.length > 0 && (
-              <optgroup label="Есть события">
+              <optgroup label={T.admin.withEvents}>
                 {withEvents.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name} — {counts?.cities[c.id]}
+                    {cityName(c, lang)} — {counts?.cities[c.id]}
                   </option>
                 ))}
               </optgroup>
             )}
-            <optgroup label={withEvents.length > 0 ? 'Остальные города' : 'Города'}>
+            <optgroup label={withEvents.length > 0 ? T.admin.otherCities : T.admin.cities}>
               {withoutEvents.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -170,7 +175,7 @@ export function AdminCabinet({ user }: { user: AuthResponse }) {
         </label>
 
         <label className="field side-field">
-          <span>Категория</span>
+          <span>{T.admin.category}</span>
           <select
             value={categoryId ?? ''}
             onChange={(e) => {
@@ -178,25 +183,26 @@ export function AdminCabinet({ user }: { user: AuthResponse }) {
               setView({ kind: 'list' });
             }}
           >
-            <option value="">Все категории — {counts?.total ?? 0}</option>
+            <option value="">{T.admin.allCategories} — {counts?.total ?? 0}</option>
             {refs?.categories.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name} — {counts?.categories[c.id] ?? 0}
+                {categoryName(c, lang)} — {counts?.categories[c.id] ?? 0}
               </option>
             ))}
           </select>
         </label>
 
         <button className="btn btn-primary btn-block" onClick={() => setView({ kind: 'new' })}>
-          + Новое событие
+          {T.admin.newEvent}
         </button>
 
         <div className="sidebar-footer">
           <div className="small">{user.fullName}</div>
           <div className="muted small">{user.email}</div>
           <button className="btn btn-small" onClick={() => void api.logout()}>
-            Выйти
+            {T.logout}
           </button>
+          <LanguageSelect />
         </div>
       </aside>
 
@@ -206,7 +212,7 @@ export function AdminCabinet({ user }: { user: AuthResponse }) {
           <div className="alert alert-error">
             {error}
             <button className="link" onClick={() => setError(null)}>
-              Скрыть
+              {T.hide}
             </button>
           </div>
         )}
@@ -224,25 +230,25 @@ export function AdminCabinet({ user }: { user: AuthResponse }) {
               onCancel={() => setView({ kind: 'list' })}
             />
           ) : (
-            <div className="muted">Загрузка справочников…</div>
+            <div className="muted">{T.loadingRefs}</div>
           )
         ) : (
           <>
             <header className="content-header">
               <div>
                 <h1>
-                  {refs?.cities.find((c) => c.id === cityId)?.name ?? 'Город'}
+                  {(() => { const c = refs?.cities.find((x) => x.id === cityId); return c ? cityName(c, lang) : T.admin.city; })()}
                   {' · '}
-                  {categoryId ? refs?.categories.find((c) => c.id === categoryId)?.name : 'все категории'}
+                  {(() => { const c = categoryId ? refs?.categories.find((x) => x.id === categoryId) : undefined; return c ? categoryName(c, lang) : T.admin.allCategoriesLower; })()}
                 </h1>
                 <div className="muted small">
-                  {events === null ? 'Загрузка…' : `Событий: ${total} — сначала самые поздние по дате начала`}
+                  {events === null ? T.loading : T.admin.eventsCount(total)}
                 </div>
               </div>
               <input
                 className="search-input"
                 type="search"
-                placeholder="Поиск по названию и описанию"
+                placeholder={T.admin.search}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
@@ -259,8 +265,8 @@ export function AdminCabinet({ user }: { user: AuthResponse }) {
             {events !== null && events.length === 0 ? (
               <div className="card empty">
                 {query
-                  ? 'Ничего не найдено.'
-                  : 'В этом городе и категории пока нет событий. Нажмите «+ Новое событие» — город и категория подставятся сами.'}
+                  ? T.admin.notFound
+                  : T.admin.empty}
               </div>
             ) : (
               <ul className="event-list">
@@ -277,23 +283,23 @@ export function AdminCabinet({ user }: { user: AuthResponse }) {
                         <div className="event-title">{e.title}</div>
                         <div className="muted small">
                           {formatRange(e.startAt, e.endAt)} · {formatLabel[e.format]}
-                          {e.city ? ` · ${e.city.name}` : ''}
+                          {e.city ? ` · ${cityName(e.city, lang)}` : ''}
                           {' · '}
                           {formatPrice(e.isFree, e.price, e.currency)}
-                          {e.categories.length > 0 && ` · ${e.categories.map((c) => c.name).join(', ')}`}
+                          {e.categories.length > 0 && ` · ${e.categories.map((c) => categoryName(c, lang)).join(', ')}`}
                         </div>
                       </button>
-                      {past && <span className="badge badge-archived">Прошло</span>}
+                      {past && <span className="badge badge-archived">{T.admin.past}</span>}
                       <span className={`badge badge-${e.publicationStatus.toLowerCase()}`}>
                         {publicationStatusLabel[e.publicationStatus]}
                       </span>
                       <div className="row-actions">
                         <button className="btn btn-small" onClick={() => void open(e)}>
-                          Изменить
+                          {T.admin.edit}
                         </button>
                         {e.publicationStatus === 'PUBLISHED' ? (
                           <button className="btn btn-small" disabled={busyId === e.id} onClick={() => void act(e, 'unpublish')}>
-                            Снять
+                            {T.admin.unpublish}
                           </button>
                         ) : (
                           <button
@@ -301,7 +307,7 @@ export function AdminCabinet({ user }: { user: AuthResponse }) {
                             disabled={busyId === e.id}
                             onClick={() => void act(e, 'publish')}
                           >
-                            Опубликовать
+                            {T.admin.publish}
                           </button>
                         )}
                         <button
@@ -309,7 +315,7 @@ export function AdminCabinet({ user }: { user: AuthResponse }) {
                           disabled={busyId === e.id}
                           onClick={() => void act(e, 'delete')}
                         >
-                          Удалить
+                          {T.admin.delete}
                         </button>
                       </div>
                     </li>

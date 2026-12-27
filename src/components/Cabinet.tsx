@@ -6,6 +6,10 @@ import { EventForm, type ReferenceData } from './EventForm';
 import { EventList } from './EventList';
 import { EventView } from './EventView';
 import { OrganizationForm } from './OrganizationForm';
+import { CABINET_TEXTS, useCT } from '../cabinetTexts';
+import { getLang, legalHref, useLang } from '../i18n';
+import { LINKS } from '../site';
+import { LanguageSelect } from './LanguageSelect';
 
 const SELECTED_ORG_KEY = 'eventhub.selectedOrg';
 
@@ -17,10 +21,12 @@ type View =
   | { kind: 'newOrg' };
 
 function errorText(err: unknown) {
-  return err instanceof ApiError ? err.message : 'Сервер недоступен. Проверьте интернет и попробуйте ещё раз.';
+  return err instanceof ApiError ? err.message : CABINET_TEXTS[getLang()].serverDown;
 }
 
 export function Cabinet({ user }: { user: AuthResponse }) {
+  const T = useCT();
+  const lang = useLang();
   const [orgs, setOrgs] = useState<Organization[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(() => localStorage.getItem(SELECTED_ORG_KEY));
   const [view, setView] = useState<View>({ kind: 'list' });
@@ -103,7 +109,7 @@ export function Cabinet({ user }: { user: AuthResponse }) {
     setError(null);
     try {
       await api.submitEvent(summary.id);
-      flash(`«${summary.title}» отправлено на модерацию`);
+      flash(T.cabinet.submitted(summary.title));
       if (selected) await loadEvents(selected);
     } catch (err) {
       setError(errorText(err));
@@ -113,7 +119,7 @@ export function Cabinet({ user }: { user: AuthResponse }) {
   }
 
   function onEventSaved(saved: EventDetails, submitted: boolean) {
-    flash(submitted ? `«${saved.title}» отправлено на модерацию` : `Черновик «${saved.title}» сохранён`);
+    flash(submitted ? T.cabinet.submitted(saved.title) : T.cabinet.draftSaved(saved.title));
     setView({ kind: 'list' });
     if (selected) void loadEvents(selected);
   }
@@ -122,7 +128,7 @@ export function Cabinet({ user }: { user: AuthResponse }) {
     setOrgs((list) => [...(list ?? []), org]);
     setSelectedId(org.id);
     setView({ kind: 'list' });
-    flash('Заявка на организацию отправлена модератору');
+    flash(T.cabinet.orgRequestSent);
   }
 
   return (
@@ -132,12 +138,12 @@ export function Cabinet({ user }: { user: AuthResponse }) {
           <img className="brand-mark" src="/logo.png" alt="" />
           <div>
             <div className="brand-name">Tolqyn</div>
-            <div className="muted small">Кабинет организатора</div>
+            <div className="muted small">{T.organizerCabinet}</div>
           </div>
         </a>
 
-        <div className="sidebar-section">Мои организации</div>
-        {orgs === null && !error && <div className="muted small pad">Загрузка…</div>}
+        <div className="sidebar-section">{T.cabinet.myOrgs}</div>
+        {orgs === null && !error && <div className="muted small pad">{T.loading}</div>}
         <nav className="org-nav">
           {orgs?.map((o) => (
             <button
@@ -151,19 +157,20 @@ export function Cabinet({ user }: { user: AuthResponse }) {
           ))}
         </nav>
         <button className="btn btn-ghost btn-block" onClick={() => setView({ kind: 'newOrg' })}>
-          + Новая организация
+          {T.cabinet.newOrg}
         </button>
 
         <div className="sidebar-footer">
           <div className="small">{user.fullName}</div>
           <div className="muted small">{user.email}</div>
           <button className="btn btn-small" onClick={() => void api.logout()}>
-            Выйти
+            {T.logout}
           </button>
           <div className="sidebar-links small">
-            <a href="/support">Поддержка</a>
-            <a href="/legal/privacy.html">Конфиденциальность</a>
-            <a href="/legal/delete-account.html">Удалить аккаунт</a>
+            <a href="/support">{T.support}</a>
+            <a href={legalHref(LINKS.privacy, lang)}>{T.privacy}</a>
+            <a href="/legal/delete-account.html">{T.deleteAccount}</a>
+            <LanguageSelect />
           </div>
         </div>
       </aside>
@@ -174,7 +181,7 @@ export function Cabinet({ user }: { user: AuthResponse }) {
           <div className="alert alert-error">
             {error}
             <button className="link" onClick={() => setError(null)}>
-              Скрыть
+              {T.hide}
             </button>
           </div>
         )}
@@ -189,17 +196,15 @@ export function Cabinet({ user }: { user: AuthResponse }) {
             <h2>{selected.name}</h2>
             {selected.verificationStatus === 'PENDING' ? (
               <div className="alert alert-info">
-                Заявка на проверке у модератора. После подтверждения здесь появится управление мероприятиями —
-                перезагрузите страницу, чтобы обновить статус.
+                {T.cabinet.orgPending}
               </div>
             ) : (
               <div className="alert alert-error">
-                Модератор отклонил заявку. Публиковать мероприятия от имени этой организации нельзя. Вы можете подать
-                новую заявку с уточнёнными данными.
+                {T.cabinet.orgRejected}
               </div>
             )}
             <p className="description">{selected.description}</p>
-            {selected.contacts && <p className="muted">Контакты: {selected.contacts}</p>}
+            {selected.contacts && <p className="muted">{T.cabinet.contacts}: {selected.contacts}</p>}
           </div>
         ) : view.kind === 'new' || view.kind === 'edit' ? (
           refs ? (
@@ -212,7 +217,7 @@ export function Cabinet({ user }: { user: AuthResponse }) {
               onCancel={() => setView({ kind: 'list' })}
             />
           ) : (
-            <div className="muted">Загрузка справочников…</div>
+            <div className="muted">{T.loadingRefs}</div>
           )
         ) : view.kind === 'view' ? (
           <EventView event={view.event} onBack={() => setView({ kind: 'list' })} />
@@ -221,14 +226,14 @@ export function Cabinet({ user }: { user: AuthResponse }) {
             <header className="content-header">
               <div>
                 <h1>{selected.name}</h1>
-                <div className="muted small">Мероприятия организации</div>
+                <div className="muted small">{T.cabinet.orgEvents}</div>
               </div>
               <button className="btn btn-primary" onClick={() => setView({ kind: 'new' })}>
-                + Новое мероприятие
+                {T.cabinet.newEvent}
               </button>
             </header>
             {events === null ? (
-              <div className="muted">Загрузка мероприятий…</div>
+              <div className="muted">{T.cabinet.loadingEvents}</div>
             ) : (
               <EventList events={events} busyId={busyId} onOpen={openEvent} onSubmit={submitEvent} />
             )}

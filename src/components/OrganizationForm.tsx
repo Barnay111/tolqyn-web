@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { api, ApiError } from '../api';
 import type { Organization } from '../types';
+import { useCT } from '../cabinetTexts';
 
 interface Props {
   onCreated: (org: Organization) => void;
@@ -8,6 +9,8 @@ interface Props {
 }
 
 export function OrganizationForm({ onCreated, onCancel }: Props) {
+  const T = useCT();
+  const O = T.org;
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [contacts, setContacts] = useState('');
@@ -26,7 +29,7 @@ export function OrganizationForm({ onCreated, onCancel }: Props) {
       });
       onCreated(org);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Не удалось отправить заявку');
+      setError(err instanceof ApiError ? err.message : O.sendFailed);
     } finally {
       setBusy(false);
     }
@@ -34,25 +37,25 @@ export function OrganizationForm({ onCreated, onCancel }: Props) {
 
   return (
     <form className="card form-card" onSubmit={onSubmit}>
-      <h2>Заявка на организацию</h2>
+      <h2>{O.title}</h2>
       <p className="muted">
-        Модератор проверит организацию. После подтверждения вы сможете публиковать мероприятия от её имени.
+        {O.note}
       </p>
 
       <label className="field">
-        <span>Название *</span>
+        <span>{O.name}</span>
         <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={250} />
       </label>
       <label className="field">
-        <span>Описание *</span>
+        <span>{O.description}</span>
         <textarea value={description} onChange={(e) => setDescription(e.target.value)} required rows={4} />
       </label>
       <label className="field">
-        <span>Контакты</span>
+        <span>{O.contacts}</span>
         <input
           value={contacts}
           onChange={(e) => setContacts(e.target.value)}
-          placeholder="Телефон, email, сайт или соцсети"
+          placeholder={O.contactsPlaceholder}
         />
       </label>
 
@@ -61,11 +64,11 @@ export function OrganizationForm({ onCreated, onCancel }: Props) {
       <div className="form-actions">
         {onCancel && (
           <button type="button" className="btn" onClick={onCancel}>
-            Отмена
+            {T.cancel}
           </button>
         )}
         <button className="btn btn-primary" disabled={busy}>
-          {busy ? 'Отправка…' : 'Отправить заявку'}
+          {busy ? O.sending : O.send}
         </button>
       </div>
     </form>

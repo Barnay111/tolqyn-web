@@ -1,5 +1,7 @@
 import { audienceLabel, formatDateTime, formatLabel, formatPrice, formatRange, publicationStatusLabel } from '../format';
 import type { EventDetails } from '../types';
+import { useCT } from '../cabinetTexts';
+import { categoryName, cityName, useLang } from '../i18n';
 
 interface Props {
   event: EventDetails;
@@ -8,6 +10,9 @@ interface Props {
 
 /** Read-only view for events that are under moderation, published or archived. */
 export function EventView({ event, onBack }: Props) {
+  const T = useCT();
+  const V = T.view;
+  const lang = useLang();
   const status = event.publicationStatus;
   return (
     <div className="card form-card">
@@ -17,49 +22,49 @@ export function EventView({ event, onBack }: Props) {
           <span className={`badge badge-${status.toLowerCase()}`}>{publicationStatusLabel[status]}</span>
         </div>
         <button className="btn btn-ghost" onClick={onBack}>
-          ← К списку
+          {T.backToList}
         </button>
       </div>
 
       {status === 'PENDING_REVIEW' && (
-        <div className="alert alert-info">Мероприятие проверяет модератор. Пока проверка идёт, редактирование недоступно.</div>
+        <div className="alert alert-info">{V.pendingNote}</div>
       )}
       {status === 'PUBLISHED' && event.publishedAt && (
-        <div className="alert alert-success">Опубликовано {formatDateTime(event.publishedAt)} и видно в приложении.</div>
+        <div className="alert alert-success">{V.publishedNote(formatDateTime(event.publishedAt))}</div>
       )}
 
-      {event.imageUrl && <img className="poster-view" src={event.imageUrl} alt={`Постер: ${event.title}`} />}
+      {event.imageUrl && <img className="poster-view" src={event.imageUrl} alt={V.posterAlt(event.title)} />}
 
       <dl className="details">
-        <dt>Когда</dt>
+        <dt>{V.when}</dt>
         <dd>{formatRange(event.startAt, event.endAt)}</dd>
         {event.registrationDeadline && (
           <>
-            <dt>Регистрация до</dt>
+            <dt>{V.regUntil}</dt>
             <dd>{formatDateTime(event.registrationDeadline)}</dd>
           </>
         )}
-        <dt>Формат</dt>
+        <dt>{V.format}</dt>
         <dd>{formatLabel[event.format]}</dd>
-        <dt>Где</dt>
-        <dd>{[event.city?.name, event.location].filter(Boolean).join(', ') || '—'}</dd>
-        <dt>Стоимость</dt>
+        <dt>{V.where}</dt>
+        <dd>{[event.city ? cityName(event.city, lang) : null, event.location].filter(Boolean).join(', ') || '—'}</dd>
+        <dt>{V.price}</dt>
         <dd>{formatPrice(event.isFree, event.price, event.currency)}</dd>
         {event.targetAudiences.length > 0 && (
           <>
-            <dt>Для кого</dt>
+            <dt>{V.forWhom}</dt>
             <dd>{event.targetAudiences.map((a) => audienceLabel[a]).join(', ')}</dd>
           </>
         )}
         {event.categories.length > 0 && (
           <>
-            <dt>Категории</dt>
-            <dd>{event.categories.map((c) => c.name).join(', ')}</dd>
+            <dt>{V.categories}</dt>
+            <dd>{event.categories.map((c) => categoryName(c, lang)).join(', ')}</dd>
           </>
         )}
         {event.sourceUrl && (
           <>
-            <dt>Ссылка</dt>
+            <dt>{V.link}</dt>
             <dd>
               <a href={event.sourceUrl} target="_blank" rel="noreferrer">
                 {event.sourceUrl}

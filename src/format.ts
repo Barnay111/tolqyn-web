@@ -1,67 +1,47 @@
+import { CABINET_TEXTS } from './cabinetTexts';
+import { getLang, LOCALE } from './i18n';
 import type { EventFormat, PublicationStatus, TargetAudience, VerificationStatus } from './types';
 
-export const publicationStatusLabel: Record<PublicationStatus, string> = {
-  DRAFT: 'Черновик',
-  PENDING_REVIEW: 'На модерации',
-  PUBLISHED: 'Опубликовано',
-  REJECTED: 'Отклонено',
-  ARCHIVED: 'В архиве',
-};
+// Labels follow the current language; components re-render on a language change (useLang / useCT).
+const labels = <K extends string>(pick: (l: (typeof CABINET_TEXTS)['ru']) => Record<K, string>) =>
+  new Proxy({} as Record<K, string>, { get: (_, key) => pick(CABINET_TEXTS[getLang()])[key as K] });
 
-export const verificationStatusLabel: Record<VerificationStatus, string> = {
-  PENDING: 'На проверке',
-  VERIFIED: 'Подтверждена',
-  REJECTED: 'Отклонена',
-};
+export const publicationStatusLabel = labels<PublicationStatus>((l) => l.status);
+export const verificationStatusLabel = labels<VerificationStatus>((l) => l.verification);
+export const formatLabel = labels<EventFormat>((l) => l.format);
+export const audienceLabel = labels<TargetAudience>((l) => l.audience);
 
-export const formatLabel: Record<EventFormat, string> = {
-  OFFLINE: 'Офлайн',
-  ONLINE: 'Онлайн',
-  HYBRID: 'Гибрид',
-};
-
-export const audienceLabel: Record<TargetAudience, string> = {
-  SCHOOL: 'Школьники',
-  STUDENT: 'Студенты',
-  SPECIALIST: 'Специалисты',
-  ENTREPRENEUR: 'Предприниматели',
-  ALL: 'Все',
-};
+export const FORMATS: EventFormat[] = ['OFFLINE', 'ONLINE', 'HYBRID'];
+export const AUDIENCES: TargetAudience[] = ['SCHOOL', 'STUDENT', 'SPECIALIST', 'ENTREPRENEUR', 'ALL'];
 
 /** Only drafts and rejected events can be changed; the rest are under or past moderation. */
 export function isEditable(status: PublicationStatus) {
   return status === 'DRAFT' || status === 'REJECTED';
 }
 
-const moneyFmt = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 });
-
-/** 2000 → "2 000 ₸"; free events → "Бесплатно". */
+/** 2000 → "2 000 ₸"; free events → "Бесплатно" (in the current language). */
 export function formatPrice(isFree: boolean, price: number, currency: string) {
-  if (isFree) return 'Бесплатно';
-  return `${moneyFmt.format(price)} ${currency === 'KZT' ? '₸' : currency}`;
+  if (isFree) return CABINET_TEXTS[getLang()].free;
+  const money = new Intl.NumberFormat(LOCALE[getLang()], { maximumFractionDigits: 0 });
+  return `${money.format(price)} ${currency === 'KZT' ? '₸' : currency}`;
 }
 
-const dateTimeFmt = new Intl.DateTimeFormat('ru-RU', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-});
+const dateTimeFmt = () =>
+  new Intl.DateTimeFormat(LOCALE[getLang()], { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 export function formatDateTime(iso: string) {
-  return dateTimeFmt.format(new Date(iso));
+  return dateTimeFmt().format(new Date(iso));
 }
 
 export function formatRange(startIso: string, endIso: string) {
   const start = new Date(startIso);
   const end = new Date(endIso);
-  const sameDay = start.toDateString() === end.toDateString();
-  if (sameDay) {
-    const time = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' });
-    return `${dateTimeFmt.format(start)} – ${time.format(end)}`;
+  const fmt = dateTimeFmt();
+  if (start.toDateString() === end.toDateString()) {
+    const time = new Intl.DateTimeFormat(LOCALE[getLang()], { hour: '2-digit', minute: '2-digit' });
+    return `${fmt.format(start)} – ${time.format(end)}`;
   }
-  return `${dateTimeFmt.format(start)} – ${dateTimeFmt.format(end)}`;
+  return `${fmt.format(start)} – ${fmt.format(end)}`;
 }
 
 /** ISO instant → value for <input type="datetime-local"> in the browser's time zone. */

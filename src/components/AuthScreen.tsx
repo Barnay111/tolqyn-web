@@ -1,7 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { api, ApiError } from '../api';
+import { useCT } from '../cabinetTexts';
+import { legalHref, useLang } from '../i18n';
+import { LINKS } from '../site';
+import { LanguageSelect } from './LanguageSelect';
 
 export function AuthScreen() {
+  const T = useCT();
+  const A = T.auth;
+  const lang = useLang();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -26,7 +33,7 @@ export function AuthScreen() {
         const fieldMsgs = Object.values(err.fieldErrors);
         setError(fieldMsgs.length ? fieldMsgs.join('. ') : err.message);
       } else {
-        setError('Сервер недоступен. Проверьте интернет и попробуйте ещё раз.');
+        setError(T.serverDown);
       }
     } finally {
       setBusy(false);
@@ -40,22 +47,22 @@ export function AuthScreen() {
           <img className="brand-mark" src="/logo.png" alt="" />
           <div>
             <div className="brand-name">Tolqyn</div>
-            <div className="muted small">Кабинет организатора</div>
+            <div className="muted small">{T.organizerCabinet}</div>
           </div>
         </a>
 
         <div className="segmented">
           <button type="button" className={mode === 'login' ? 'active' : ''} onClick={() => switchMode('login')}>
-            Вход
+            {A.login}
           </button>
           <button type="button" className={mode === 'register' ? 'active' : ''} onClick={() => switchMode('register')}>
-            Регистрация
+            {A.register}
           </button>
         </div>
 
         {mode === 'register' && (
           <label className="field">
-            <span>Имя и фамилия</span>
+            <span>{A.fullName}</span>
             <input value={fullName} onChange={(e) => setFullName(e.target.value)} required maxLength={150} autoComplete="name" />
           </label>
         )}
@@ -64,7 +71,7 @@ export function AuthScreen() {
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
         </label>
         <label className="field">
-          <span>Пароль</span>
+          <span>{A.password}</span>
           <input
             type="password"
             value={password}
@@ -79,9 +86,10 @@ export function AuthScreen() {
           <label className="muted small" style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
             <input type="checkbox" required style={{ marginTop: 3 }} />
             <span>
-              Я принимаю <a href="/legal/terms.html" target="_blank" rel="noreferrer">Пользовательское соглашение</a> и даю
-              согласие на обработку персональных данных согласно{' '}
-              <a href="/legal/privacy.html" target="_blank" rel="noreferrer">Политике конфиденциальности</a>
+              {A.accept1}
+              <a href={legalHref(LINKS.terms, lang)} target="_blank" rel="noreferrer">{A.terms}</a>
+              {A.accept2}
+              <a href={legalHref(LINKS.privacy, lang)} target="_blank" rel="noreferrer">{A.privacyPolicy}</a>
             </span>
           </label>
         )}
@@ -89,16 +97,19 @@ export function AuthScreen() {
         {error && <div className="alert alert-error">{error}</div>}
 
         <button className="btn btn-primary btn-block" disabled={busy}>
-          {busy ? 'Подождите…' : mode === 'login' ? 'Войти' : 'Создать аккаунт'}
+          {busy ? A.wait : mode === 'login' ? A.doLogin : A.createAccount}
         </button>
 
         {mode === 'register' && (
           <p className="muted small">
-            После регистрации подайте заявку на организацию. Публиковать мероприятия можно после её проверки модератором.
+            {A.afterRegister}
           </p>
         )}
       </form>
-      <a className="auth-back muted small" href="/">← На главную</a>
+      <div className="auth-foot">
+        <a className="auth-back muted small" href="/">{A.toHome}</a>
+        <LanguageSelect />
+      </div>
     </div>
   );
 }

@@ -8,14 +8,16 @@ import { Landing } from './components/Landing';
 import { Support } from './components/Support';
 import './styles.css';
 import './site.css';
+import { useCT } from './cabinetTexts';
 
 function CabinetApp() {
   const [session, setSession] = useState(getSession);
   useEffect(() => onSessionChange(setSession), []);
   const isAdmin = session?.roles.includes('ROLE_ADMIN') ?? false;
+  const T = useCT();
   useEffect(() => {
-    document.title = isAdmin ? 'Админ-панель — Tolqyn' : 'Кабинет организатора — Tolqyn';
-  }, [isAdmin]);
+    document.title = `${isAdmin ? T.adminPanel : T.organizerCabinet} — Tolqyn`;
+  }, [isAdmin, T]);
 
   // key by user so switching accounts resets all cabinet state
   if (!session) return <AuthScreen />;

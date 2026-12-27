@@ -11,6 +11,8 @@ import type {
   Tag,
   TargetAudience,
 } from '../types';
+import { useCT } from '../cabinetTexts';
+import { categoryName, cityName, useLang } from '../i18n';
 
 export interface ReferenceData {
   cities: City[];
@@ -37,6 +39,8 @@ const AUDIENCES = Object.keys(audienceLabel) as TargetAudience[];
 const FORMATS = Object.keys(formatLabel) as EventFormat[];
 
 export function EventForm({ organization, admin = false, refs, defaults, event, onSaved, onCancel }: Props) {
+  const T = useCT();
+  const lang = useLang();
   const published = event?.publicationStatus === 'PUBLISHED';
   const [title, setTitle] = useState(event?.title ?? '');
   const [description, setDescription] = useState(event?.description ?? '');
@@ -67,11 +71,11 @@ export function EventForm({ organization, admin = false, refs, defaults, event, 
     if (!file) return;
     setFieldErrors((prev) => ({ ...prev, imageUrl: '' }));
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      setFieldErrors((prev) => ({ ...prev, imageUrl: 'Подойдёт картинка JPEG, PNG или WebP' }));
+      setFieldErrors((prev) => ({ ...prev, imageUrl: T.form.posterType }));
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      setFieldErrors((prev) => ({ ...prev, imageUrl: 'Файл больше 5 МБ' }));
+      setFieldErrors((prev) => ({ ...prev, imageUrl: T.fileTooBig }));
       return;
     }
     setUploading(true);
@@ -80,7 +84,7 @@ export function EventForm({ organization, admin = false, refs, defaults, event, 
     } catch (err) {
       setFieldErrors((prev) => ({
         ...prev,
-        imageUrl: err instanceof ApiError ? err.message : 'Не удалось загрузить постер',
+        imageUrl: err instanceof ApiError ? err.message : T.form.posterFailed,
       }));
     } finally {
       setUploading(false);
@@ -94,15 +98,15 @@ export function EventForm({ organization, admin = false, refs, defaults, event, 
   function validate(): Record<string, string> {
     const errs: Record<string, string> = {};
     if (startAt && endAt && new Date(endAt) < new Date(startAt)) {
-      errs.endAt = 'Окончание не может быть раньше начала';
+      errs.endAt = T.form.endBeforeStart;
     }
     if (deadline && startAt && new Date(deadline) > new Date(startAt)) {
-      errs.registrationDeadline = 'Дедлайн регистрации должен быть не позже начала';
+      errs.registrationDeadline = T.form.deadlineAfterStart;
     }
     if (!isFree && !(Number(price) > 0)) {
-      errs.price = 'Укажите стоимость больше нуля или отметьте «Бесплатно»';
+      errs.price = T.form.priceRequired;
     }
-    if (!cityId) errs.cityId = 'Выберите город';
+    if (!cityId) errs.cityId = T.form.chooseCity;
     return errs;
   }
 
@@ -150,7 +154,7 @@ export function EventForm({ organization, admin = false, refs, defaults, event, 
         setFieldErrors(err.fieldErrors);
         setError(err.message);
       } else {
-        setError('Сервер недоступен');
+        setError(T.serverDownShort);
       }
     } finally {
       setBusy(false);
@@ -168,49 +172,49 @@ export function EventForm({ organization, admin = false, refs, defaults, event, 
     <form className="card form-card" onSubmit={onSubmit}>
       <div className="form-header">
         <div>
-          <h2>{event ? 'Редактирование мероприятия' : 'Новое мероприятие'}</h2>
+          <h2>{event ? T.form.editTitle : T.form.newTitle}</h2>
           {organization ? (
-            <p className="muted small">от имени «{organization.name}»</p>
+            <p className="muted small">{T.form.onBehalf(organization.name)}</p>
           ) : admin ? (
             <p className="muted small">
-              {published ? 'Опубликовано — изменения сразу появятся в приложении' : 'Без организации'}
+              {published ? T.form.publishedLive : T.form.noOrg}
             </p>
           ) : null}
         </div>
         <button type="button" className="btn btn-ghost" onClick={onCancel}>
-          ← К списку
+          {T.backToList}
         </button>
       </div>
 
       {event?.publicationStatus === 'REJECTED' && event.rejectionReason && (
         <div className="alert alert-error">
-          <strong>Причина отклонения:</strong> {event.rejectionReason}
+          <strong>{T.form.rejectionReason}</strong> {event.rejectionReason}
         </div>
       )}
 
       <fieldset>
-        <legend>Основное</legend>
+        <legend>{T.form.basics}</legend>
         <label className="field">
-          <span>Название *</span>
+          <span>{T.form.title}</span>
           <input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={250} />
           {fe('title')}
         </label>
         <label className="field">
-          <span>Описание *</span>
+          <span>{T.form.description}</span>
           <textarea value={description} onChange={(e) => setDescription(e.target.value)} required rows={6} />
           {fe('description')}
         </label>
         <div className="field">
-          <span>Постер или обложка</span>
+          <span>{T.form.poster}</span>
           <div className="poster-field">
             {imageUrl ? (
-              <img className="poster-preview" src={imageUrl} alt="Постер" />
+              <img className="poster-preview" src={imageUrl} alt={T.form.posterAlt} />
             ) : (
-              <div className="poster-preview poster-empty">Нет постера</div>
+              <div className="poster-preview poster-empty">{T.form.noPoster}</div>
             )}
             <div className="poster-actions">
               <label className={`btn btn-small ${uploading ? 'disabled' : ''}`}>
-                {uploading ? 'Загрузка…' : imageUrl ? 'Заменить' : 'Загрузить'}
+                {uploading ? T.form.uploading : imageUrl ? T.form.replace : T.form.upload}
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
@@ -221,10 +225,10 @@ export function EventForm({ organization, admin = false, refs, defaults, event, 
               </label>
               {imageUrl && (
                 <button type="button" className="btn btn-small btn-ghost" onClick={() => setImageUrl(null)} disabled={uploading}>
-                  Убрать
+                  {T.form.remove}
                 </button>
               )}
-              <span className="muted small">JPEG, PNG или WebP до 5 МБ. Лучше вертикальный, 2:3 — например 1000×1500.</span>
+              <span className="muted small">{T.form.posterHint}</span>
             </div>
           </div>
           {fe('imageUrl')}
@@ -232,27 +236,27 @@ export function EventForm({ organization, admin = false, refs, defaults, event, 
       </fieldset>
 
       <fieldset>
-        <legend>Дата и место</legend>
+        <legend>{T.form.dateAndPlace}</legend>
         <div className="grid-3">
           <label className="field">
-            <span>Начало *</span>
+            <span>{T.form.start}</span>
             <input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} required />
             {fe('startAt')}
           </label>
           <label className="field">
-            <span>Окончание *</span>
+            <span>{T.form.end}</span>
             <input type="datetime-local" value={endAt} onChange={(e) => setEndAt(e.target.value)} required />
             {fe('endAt')}
           </label>
           <label className="field">
-            <span>Дедлайн регистрации</span>
+            <span>{T.form.regDeadline}</span>
             <input type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
             {fe('registrationDeadline')}
           </label>
         </div>
         <div className="grid-3">
           <label className="field">
-            <span>Формат *</span>
+            <span>{T.form.format}</span>
             <select value={format} onChange={(e) => setFormat(e.target.value as EventFormat)}>
               {FORMATS.map((f) => (
                 <option key={f} value={f}>
@@ -262,19 +266,19 @@ export function EventForm({ organization, admin = false, refs, defaults, event, 
             </select>
           </label>
           <label className="field">
-            <span>Город *</span>
+            <span>{T.form.city}</span>
             <select value={cityId} onChange={(e) => setCityId(e.target.value)} required>
-              {refs.cities.length === 0 && <option value="">Нет городов</option>}
+              {refs.cities.length === 0 && <option value="">{T.form.noCities}</option>}
               {refs.cities.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name}
+                  {cityName(c, lang)}
                 </option>
               ))}
             </select>
             {fe('cityId')}
           </label>
           <label className="field">
-            <span>{format === 'ONLINE' ? 'Ссылка / платформа' : 'Адрес'}</span>
+            <span>{format === 'ONLINE' ? T.form.linkOrPlatform : T.form.address}</span>
             <input value={location} onChange={(e) => setLocation(e.target.value)} maxLength={500} />
             {fe('location')}
           </label>
@@ -282,39 +286,39 @@ export function EventForm({ organization, admin = false, refs, defaults, event, 
       </fieldset>
 
       <fieldset>
-        <legend>Условия участия</legend>
+        <legend>{T.form.conditions}</legend>
         <div className="row-wrap">
           <label className="check">
             <input type="checkbox" checked={isFree} onChange={(e) => setIsFree(e.target.checked)} />
-            Бесплатно
+            {T.free}
           </label>
           {!isFree && (
             <label className="field inline-field">
-              <span>Стоимость, ₸</span>
+              <span>{T.form.priceKzt}</span>
               <input type="number" min={1} step={1} value={price} onChange={(e) => setPrice(e.target.value)} />
             </label>
           )}
           <label className="check">
             <input type="checkbox" checked={hasCertificate} onChange={(e) => setHasCertificate(e.target.checked)} />
-            Выдаётся сертификат
+            {T.form.certificate}
           </label>
           <label className="check">
             <input type="checkbox" checked={hasPrizes} onChange={(e) => setHasPrizes(e.target.checked)} />
-            Есть призы
+            {T.form.prizes}
           </label>
         </div>
         {fe('price')}
         <label className="field">
-          <span>Ссылка на регистрацию / источник</span>
+          <span>{T.form.regLink}</span>
           <input type="url" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https://" />
           {fe('sourceUrl')}
         </label>
       </fieldset>
 
       <fieldset>
-        <legend>Аудитория и категории</legend>
+        <legend>{T.form.audienceAndCats}</legend>
         <div className="field">
-          <span>Для кого</span>
+          <span>{T.form.forWhom}</span>
           <div className="chips">
             {AUDIENCES.map((a) => (
               <button
@@ -330,7 +334,7 @@ export function EventForm({ organization, admin = false, refs, defaults, event, 
         </div>
         {refs.categories.length > 0 && (
           <div className="field">
-            <span>Категории</span>
+            <span>{T.form.categories}</span>
             <div className="chips">
               {refs.categories.map((c) => (
                 <button
@@ -340,7 +344,7 @@ export function EventForm({ organization, admin = false, refs, defaults, event, 
                   onClick={() => toggle(categoryIds, c.id, setCategoryIds)}
                   title={c.description ?? undefined}
                 >
-                  {c.name}
+                  {categoryName(c, lang)}
                 </button>
               ))}
             </div>
@@ -348,7 +352,7 @@ export function EventForm({ organization, admin = false, refs, defaults, event, 
         )}
         {refs.tags.length > 0 && (
           <div className="field">
-            <span>Теги</span>
+            <span>{T.form.tags}</span>
             <div className="chips">
               {refs.tags.map((t) => (
                 <button
@@ -369,11 +373,11 @@ export function EventForm({ organization, admin = false, refs, defaults, event, 
 
       <div className="form-actions">
         <button type="button" className="btn" onClick={onCancel} disabled={busy}>
-          Отмена
+          {T.cancel}
         </button>
         {!(admin && published) && (
           <button className="btn" disabled={busy || uploading}>
-            Сохранить черновик
+            {T.form.saveDraft}
           </button>
         )}
         <button
@@ -386,12 +390,12 @@ export function EventForm({ organization, admin = false, refs, defaults, event, 
           }}
         >
           {busy
-            ? 'Сохранение…'
+            ? T.form.saving
             : admin
               ? published
-                ? 'Сохранить изменения'
-                : 'Сохранить и опубликовать'
-              : 'Сохранить и отправить на модерацию'}
+                ? T.form.saveChanges
+                : T.form.saveAndPublish
+              : T.form.saveAndSubmit}
         </button>
       </div>
     </form>

@@ -1,3 +1,5 @@
+import { CABINET_TEXTS } from './cabinetTexts';
+import { getLang } from './i18n';
 import type {
   AuthResponse,
   Category,
@@ -59,7 +61,7 @@ export function onSessionChange(listener: (s: AuthResponse | null) => void) {
 // ---- request core ----------------------------------------------------------
 
 async function parseError(res: Response): Promise<ApiError> {
-  let message = `Ошибка ${res.status}`;
+  let message = CABINET_TEXTS[getLang()].errorCode(res.status);
   let fieldErrors: Record<string, string> = {};
   try {
     const body = await res.json();
@@ -68,8 +70,8 @@ async function parseError(res: Response): Promise<ApiError> {
   } catch {
     // non-JSON error body
   }
-  if (res.status === 403 && message === `Ошибка ${res.status}`) {
-    message = 'Недостаточно прав для этого действия';
+  if (res.status === 403 && message === CABINET_TEXTS[getLang()].errorCode(res.status)) {
+    message = CABINET_TEXTS[getLang()].forbidden;
   }
   return new ApiError(res.status, message, fieldErrors);
 }
@@ -103,7 +105,7 @@ function refreshTokens(): Promise<boolean> {
 
 /** Sends a picture as multipart field "file" (the browser sets the boundary). */
 async function uploadFile(file: File, retry = true): Promise<string> {
-  const headers: Record<string, string> = { 'Accept-Language': 'ru' };
+  const headers: Record<string, string> = { 'Accept-Language': getLang() };
   if (session) headers.Authorization = `Bearer ${session.accessToken}`;
   const form = new FormData();
   form.append('file', file);
@@ -112,18 +114,18 @@ async function uploadFile(file: File, retry = true): Promise<string> {
     await res.text().catch(() => undefined);
     if (await refreshTokens()) return uploadFile(file, false);
     setSession(null);
-    throw new ApiError(401, 'Сессия истекла, войдите снова');
+    throw new ApiError(401, CABINET_TEXTS[getLang()].sessionExpired);
   }
   if (res.status === 413) {
     await res.text().catch(() => undefined);
-    throw new ApiError(413, 'Файл больше 5 МБ');
+    throw new ApiError(413, CABINET_TEXTS[getLang()].fileTooBig);
   }
   if (!res.ok) throw await parseError(res);
   return ((await res.json()).data as { url: string }).url;
 }
 
 async function request<T>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
-  const headers: Record<string, string> = { 'Accept-Language': 'ru' };
+  const headers: Record<string, string> = { 'Accept-Language': getLang() };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (session) headers.Authorization = `Bearer ${session.accessToken}`;
 
@@ -138,7 +140,7 @@ async function request<T>(method: string, path: string, body?: unknown, retry = 
     await res.text().catch(() => undefined);
     if (await refreshTokens()) return request<T>(method, path, body, false);
     setSession(null); // refresh token expired or revoked — back to the login screen
-    throw new ApiError(401, 'Сессия истекла, войдите снова');
+    throw new ApiError(401, CABINET_TEXTS[getLang()].sessionExpired);
   }
   if (!res.ok) throw await parseError(res);
 
@@ -159,7 +161,7 @@ export const api = {
         fullName,
         email,
         password,
-        preferredLanguage: 'ru',
+        preferredLanguage: getLang(),
       }),
     );
   },
